@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Products from the database</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .example { max-width: 1000px; margin: 30px auto; padding: 0 16px; font-family: Arial, sans-serif; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 12px; }
+    .card img { width: 100%; border-radius: 6px; }
+    .card button { padding: 8px 16px; cursor: pointer; }
+    .ok { color: green; }
+    .error { color: #c00; }
+  </style>
+</head>
+<body>
+  <main class="example">
+    <h1>Products from the database</h1>
+    <p>This page gets the products from the backend: <code>GET /api/products</code></p>
+    <p><a href="index.html">My shop</a> | <a href="account.html">My account</a></p>
+    <p id="message"></p>
+    <div id="products" class="grid"></div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const message = document.getElementById("message");
+
+    function showMessage(text, isError) {
+      message.textContent = text;
+      message.className = isError ? "error" : "ok";
+    }
+
+    // 1. Ask the backend for the products and make a card for each one
+    async function showProducts() {
+      const box = document.getElementById("products");
+      try {
+        const products = await getProducts();
+        for (const product of products) {
+          const card = document.createElement("div");
+          card.className = "card";
+
+          if (product.image) {
+            const img = document.createElement("img");
+            img.src = product.image;
+            img.alt = product.name;
+            img.onerror = () => img.remove();  // no picture -> hide it
+            card.appendChild(img);
+          }
+
+          const name = document.createElement("h3");
+          name.textContent = product.name;
+          const price = document.createElement("p");
+          price.textContent = product.price + " som";
+          const text = document.createElement("p");
+          text.textContent = product.description;
+
+          const button = document.createElement("button");
+          button.textContent = "Buy";
+          button.addEventListener("click", () => buyProduct(product));
+
+          card.append(name, price, text, button);
+          box.appendChild(card);
+        }
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    }
+
+    // 2. "Buy" sends an order to the backend. The backend saves it in the database.
+    async function buyProduct(product) {
+      if (!isLoggedIn()) {
+        showMessage("Please log in first (My account).", true);
+        return;
+      }
+      try {
+        const result = await buy(product.id, 1);
+        showMessage("Order saved: " + result.product + ", " + result.total + " som", false);
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    }
+
+    showProducts();
+  </script>
+</body>
+</html>

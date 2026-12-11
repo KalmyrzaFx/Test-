@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Account</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    [hidden] { display: none !important; }
+    .account { max-width: 760px; margin: 30px auto; padding: 0 16px; font-family: Arial, sans-serif; }
+    .forms { display: flex; gap: 20px; flex-wrap: wrap; }
+    .box { flex: 1; min-width: 240px; border: 1px solid #ddd; border-radius: 10px; padding: 16px; }
+    .box input { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; }
+    .account button { padding: 8px 16px; cursor: pointer; }
+    .account table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .account th, .account td { border: 1px solid #ddd; padding: 6px; text-align: left; }
+    .ok { color: green; }
+    .error { color: #c00; }
+  </style>
+</head>
+<body>
+  <main class="account">
+    <p><a href="index.html">&larr; Back to the shop</a></p>
+    <h1>My Account</h1>
+    <p id="message"></p>
+
+    <!-- Not logged in -->
+    <section id="guest" class="forms">
+      <div class="box">
+        <h2>Register</h2>
+        <form id="register-form">
+          <input id="reg-username" placeholder="Username (3-20 characters)" required>
+          <input id="reg-password" type="password" placeholder="Password (8+ characters)" required>
+          <button type="submit">Create account</button>
+        </form>
+      </div>
+      <div class="box">
+        <h2>Log in</h2>
+        <form id="login-form">
+          <input id="login-username" placeholder="Username" required>
+          <input id="login-password" type="password" placeholder="Password" required>
+          <button type="submit">Log in</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Logged in -->
+    <section id="user" hidden>
+      <h2 id="hello"></h2>
+      <button id="logout-button">Log out</button>
+      <h3>My orders</h3>
+      <p id="no-orders">No orders yet.</p>
+      <table id="orders-table" hidden>
+        <thead>
+          <tr><th>#</th><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th><th>Date</th></tr>
+        </thead>
+        <tbody id="orders-body"></tbody>
+      </table>
+      <p id="orders-sum"></p>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const message = document.getElementById("message");
+
+    function showMessage(text, isError) {
+      message.textContent = text;
+      message.className = isError ? "error" : "ok";
+    }
+
+    function showGuest() {
+      document.getElementById("guest").hidden = false;
+      document.getElementById("user").hidden = true;
+    }
+
+    async function showPage() {
+      if (!isLoggedIn()) {
+        showGuest();
+        return;
+      }
+      try {
+        const me = await getMe();
+        document.getElementById("hello").textContent = "Hello, " + me.username + "!";
+        document.getElementById("guest").hidden = true;
+        document.getElementById("user").hidden = false;
+        await showOrders();
+      } catch (error) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("username");
+        showGuest();
+        showMessage(error.message, true);
+      }
+    }
+
+    async function showOrders() {
+      const orders = await getMyOrders();
+      const body = document.getElementById("orders-body");
+      body.innerHTML = "";
+      let sum = 0;
+      for (const order of orders) {
+        const row = document.createElement("tr");
+        const cells = [order.id, order.name, order.price + " som", order.quantity,
+                       order.total + " som", order.created_at];
+        for (const value of cells) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        }
+        body.appendChild(row);
+        sum += order.total;
+      }
+      document.getElementById("orders-table").hidden = orders.length === 0;
+      document.getElementById("no-orders").hidden = orders.length > 0;
+      document.getElementById("orders-sum").textContent =
+        orders.length > 0 ? "All orders: " + sum + " som" : "";
+    }
+
+    document.getElementById("register-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const result = await register(
+          document.getElementById("reg-username").value,
+          document.getElementById("reg-password").value
+        );
+        showMessage(result.message, false);
+        event.target.reset();
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await login(
+          document.getElementById("login-username").value,
+          document.getElementById("login-password").value
+        );
+        showMessage("You are logged in.", false);
+        event.target.reset();
+        await showPage();
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    });
+
+    document.getElementById("logout-button").addEventListener("click", async () => {
+      try {
+        await logout();
+      } catch (error) {
+        // the token is removed anyway
+      }
+      showMessage("You are logged out.", false);
+      showGuest();
+    });
+
+    showPage();
+  </script>
+</body>
+</html>

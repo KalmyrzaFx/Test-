@@ -1,0 +1,4 @@
+# The database is made on your computer. Do not upload it to GitHub.
+shop.db
+__pycache__/
+.DS_Store
